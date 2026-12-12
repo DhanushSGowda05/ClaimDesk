@@ -46,11 +46,14 @@ async function identify() {
 }
 
 // ---------- Home ----------
+let lastHomeSnapshot = '';
+function snapshotHome(claims) { return claims.map((c) => `${c.claim_id}:${c.status}:${c.status_updated_at}`).join('|'); }
 async function renderHome() {
   const p = store.policy;
   if (!p) return renderIdentify();
   let claims = [];
   try { claims = (await api.get(`/api/claims?policy_no=${p.policy_no}`)).claims; } catch {}
+  lastHomeSnapshot = snapshotHome(claims);
   const expired = p.active ? '' : `
     <div class="banner warn">⚠ Your policy ended on ${p.end_date}. Claims for incidents before that date can still be filed.
     To renew, call SureDrive: 1800-123-4567.</div>`;
@@ -64,8 +67,18 @@ async function renderHome() {
   pollHome();
 }
 let homeTimer = null;
-function pollHome() { clearInterval(homeTimer); homeTimer = setInterval(async () => { if (location.hash === '' || location.hash === '#home') { try { await renderHomeOnce(); } catch {} } }, 6000); }
-async function renderHomeOnce() { /* lightweight refresh */ const p = store.policy; const claims = (await api.get(`/api/claims?policy_no=${p.policy_no}`)).claims; }
+function pollHome() {
+  clearInterval(homeTimer);
+  homeTimer = setInterval(async () => {
+    const p = store.policy;
+    if (!p) return;
+    try {
+      const claims = (await api.get(`/api/claims?policy_no=${p.policy_no}`)).claims;
+      // re-render only when something actually changed — never clobber the UI mid-tap
+      if (snapshotHome(claims) !== lastHomeSnapshot) renderHome();
+    } catch { /* backend unreachable: keep showing what we have */ }
+  }, 6000);
+}
 function claimCard(c) {
   const s = STATUS[c.status] || { icon: '📋', human: c.status, next: '' };
   return `<a class="card claimcard" href="#" onclick="renderTrack('${c.claim_id}');return false">
@@ -93,22 +106,36 @@ async function renderWizard() {
     <label>Tell us in your words</label>
     <textarea id="desc" rows="4" placeholder="e.g. Reversed into a pole; rear bumper cracked." oninput="wizard.description=this.value">${esc(wizard.description)}</textarea>`;
   if (s === 3) {
-    const garages = (await api.get('/api/garages')).garages;
-    body = `<h2>Where will repairs happen?</h2>` + garages.map((g) => `
+    let garages;
+    try { garages = (await api.get('/api/garages')).garages; }
+    catch { body = `<h2>Where will repairs happen?</h2><div class="error">Could not load garages. Check your connection, then go back and return to this step.</div>`; }
+    body = `<h2>Where will repairs happen?</h2>` + (garages || []).map((g) => `
       <button class="choice" onclick="pickGarage('${g.garage_id}')">
         <b>${esc(g.name)}</b><span class="muted small">${esc(g.city)}</span>
         ${g.network ? '<span class="badge net">★ Network — cashless, we pay the garage</span>' : '<span class="badge nonnet">Reimbursement — you pay, we reimburse</span>'}
       </button>`).join('');
   }
   if (s === 4) {
-    const req = await api.send('POST', '/api/preview', { ...wizard, policy_no: store.policy.policy_no });
-    const docs = req.missing_documents.concat(wizard.documents_submitted);
-    body = `<h2>Documents</h2><p class="muted">For a ${esc(wizard.claim_type)} claim you'll need:</p>` +
+    let docs = [];
+    try {
+      const req = await api.send('POST', '/api/preview', { ...wizard, policy_no: store.policy.policy_no });
+      docs = req.missing_documents.concat(wizard.documents_submitted);
+    } catch {
+      body = `<h2>Documents</h2><div class="error">Could not load the document checklist. Check your connection, then go back and return to this step.</div>`;
+    }
+    if (docs.length) body = `<h2>Documents</h2><p class="muted">For a ${esc(wizard.claim_type)} claim you'll need:</p>` +
       docs.map((d) => `<label class="docrow"><input type="checkbox" ${wizard.documents_submitted.includes(d) ? 'checked' : ''} onchange="toggleDoc('${d}', this.checked)">
       <span><b>${DOC_NAMES[d].name}</b><br><span class="muted small">${DOC_NAMES[d].hint}</span></span></label>`).join('');
   }
   if (s === 5) {
-    const pre = await api.send('POST', '/api/preview', { ...wizard, policy_no: store.policy.policy_no, reported_at: new Date().toISOString().slice(0, 19) });
+    let pre;
+    try { pre = await api.send('POST', '/api/preview', { ...wizard, policy_no: store.policy.policy_no, reported_at: new Date().toISOString().slice(0, 19) }); }
+    catch {
+      render(`<header><a href="#" onclick="renderHome();return false">← Home</a><span class="dots">${dots}</span></header>
+        <div class="card"><h2>Repair estimate</h2><div class="error">Could not calculate your estimate. Check your connection and try again.</div></div>
+        <div class="row between"><span></span><button class="primary" onclick="renderWizard()">Try again</button></div>`);
+      return;
+    }
     wizard.preview = pre;
     const rows = wizard.estimate.map((l, i) => `<div class="lrow"><input placeholder="Part (e.g. Rear bumper)" value="${esc(l.item)}" oninput="wizard.estimate[${i}].item=this.value">
       <select onchange="wizard.estimate[${i}].part_type=this.value">${['metal', 'plastic', 'glass', 'paint', 'rubber', 'fibreglass', 'labour'].map((t) => `<option ${l.part_type === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
@@ -127,6 +154,7 @@ async function renderWizard() {
   render(`
   <header><a href="#" onclick="renderHome();return false">← Home</a><span class="dots">${dots}</span></header>
   <div class="card">${body}</div>
+  ${wizard.error ? `<div class="error">${esc(wizard.error)}</div>` : ''}
   <div class="row between">
     ${s > 1 ? '<button class="ghost" onclick="wizard.step--;renderWizard()">← Back</button>' : '<span></span>'}
     ${s < 5 ? '<button class="primary" onclick="nextStep()">Next →</button>' : '<button class="primary big" onclick="fileClaim()">File my claim</button>'}
@@ -136,20 +164,22 @@ function pickType(t) { wizard.claim_type = t; wizard.step = 2; renderWizard(); }
 async function pickGarage(g) { wizard.garage_id = g; wizard.step = 4; renderWizard(); }
 function toggleDoc(d, on) { if (on) wizard.documents_submitted.push(d); else wizard.documents_submitted = wizard.documents_submitted.filter((x) => x !== d); }
 async function nextStep() {
+  wizard.error = '';
   if (wizard.step === 2) {
     wizard.incident_date = document.getElementById('idate').value;
     wizard.description = document.getElementById('desc').value;
-    if (!wizard.incident_date) return alert('Please pick the incident date.');
-    if (wizard.step === 2 && !wizard.estimate.length) wizard.estimate = [{ item: '', part_type: 'metal', amount_inr: 0 }];
+    if (!wizard.incident_date) { wizard.error = 'Pick the incident date so we know when it happened.'; return; }
+    if (!wizard.estimate.length) wizard.estimate = [{ item: '', part_type: 'metal', amount_inr: 0 }];
   }
   wizard.step++; renderWizard();
 }
 async function fileClaim() {
+  wizard.error = '';
   wizard.estimate = wizard.estimate.filter((l) => l.amount_inr > 0);
   try {
     const res = await api.send('POST', '/api/claims', { ...wizard, policy_no: store.policy.policy_no, reported_at: new Date().toISOString().slice(0, 19) });
     renderResult(res);
-  } catch (e) { alert(e.message || 'Could not file the claim. Please try again.'); }
+  } catch (e) { wizard.error = e.message || 'Could not file the claim. Check your connection and try again.'; renderWizard(); }
 }
 function renderResult(res) {
   const s = STATUS[res.status] || { icon: '📋', human: res.status, next: '' };
@@ -167,6 +197,8 @@ function renderResult(res) {
 
 // ---------- Track ----------
 let trackTimer = null;
+let lastTrackSnapshot = '';
+function snapshotTrack(c) { return `${c.status}:${c.status_updated_at}:${(c.documents_submitted || []).length}`; }
 async function renderTrack(id) {
   clearInterval(homeTimer); clearInterval(trackTimer);
   let data;
@@ -198,10 +230,21 @@ async function renderTrack(id) {
     ${data.decision?.explanation ? `<div class="muted small">Why: ${esc(data.decision.explanation)}</div>` : ''}
     <h3>History</h3><div class="timeline">${timeline || '<span class="muted small">Just filed.</span>'}</div>
   </div>`);
-  trackTimer = setInterval(async () => { try { renderTrackSilent(id); } catch {} }, 6000);
+  lastTrackSnapshot = snapshotTrack(c);
+  trackTimer = setInterval(async () => {
+    try {
+      const data = await api.get(`/api/claims/${id}`);
+      // re-render only when the claim actually moved — no clobbering, no flicker
+      if (snapshotTrack(data.claim) !== lastTrackSnapshot) renderTrack(id);
+    } catch { /* keep showing what we have */ }
+  }, 6000);
 }
-function safeDetail(d) { try { const j = JSON.parse(d); return esc(j.explanation || j.note || j.reasons?.join(', ') || j.added?.join(', ') || j.proceed != null ? '' : '') || '—'; } catch { return '—'; } }
-async function renderTrackSilent(id) { /* re-render if status changed */ const data = await api.get(`/api/claims/${id}`); }
+function safeDetail(d) {
+  try {
+    const j = JSON.parse(d);
+    return esc(j.explanation || j.note || (j.reasons || []).join(', ') || (j.added || []).join(', ')) || '—';
+  } catch { return '—'; }
+}
 async function addDoc(id, doc) {
   await api.send('POST', `/api/claims/${id}/documents`, { documents: [doc] });
   renderTrack(id);
