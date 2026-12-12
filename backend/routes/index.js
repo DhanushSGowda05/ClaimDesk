@@ -82,8 +82,13 @@ router.post('/api/admin/run-sla', (req, res) => {
       store.addNotification.run(c.claim_id, 'AUTO_CLOSED', 'customer', JSON.stringify({ template: 'AUTO_CLOSED' }), now);
       store.addAudit.run(c.claim_id, 'sla', 'AUTO_CLOSED', c.status, 'AUTO_CLOSED', 'S2', JSON.stringify({ now }), now);
     } else if (a.action === 'SLA_BREACH') {
-      store.addNotification.run(c.claim_id, 'SLA_BREACH', 'ops_lead', JSON.stringify({ template: 'SLA_BREACH' }), now);
-      store.addAudit.run(c.claim_id, 'sla', 'SLA_BREACH', c.status, c.status, 'S3', JSON.stringify({ now }), now);
+      // dedupe: S3 is stateless and keeps matching while the claim sits in review —
+      // report the action every run, but notify/audit only once per status window
+      const already = store.db.prepare("SELECT COUNT(*) n FROM notifications WHERE claim_id = ? AND template = 'SLA_BREACH' AND created_at >= ?").get(c.claim_id, c.status_updated_at).n;
+      if (!already) {
+        store.addNotification.run(c.claim_id, 'SLA_BREACH', 'ops_lead', JSON.stringify({ template: 'SLA_BREACH' }), now);
+        store.addAudit.run(c.claim_id, 'sla', 'SLA_BREACH', c.status, c.status, 'S3', JSON.stringify({ now }), now);
+      }
     }
   }
   res.json({ actions });

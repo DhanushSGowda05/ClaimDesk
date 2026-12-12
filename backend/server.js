@@ -46,7 +46,8 @@ setInterval(() => {
         store.db.prepare('UPDATE claims SET status = ?, status_updated_at = ? WHERE claim_id = ?').run('AUTO_CLOSED', now, c.claim_id);
         store.addNotification.run(c.claim_id, 'AUTO_CLOSED', 'customer', JSON.stringify({ template: 'AUTO_CLOSED' }), now);
       } else if (a.action === 'SLA_BREACH') {
-        store.addNotification.run(c.claim_id, 'SLA_BREACH', 'ops_lead', JSON.stringify({ template: 'SLA_BREACH' }), now);
+        const already = store.db.prepare("SELECT COUNT(*) n FROM notifications WHERE claim_id = ? AND template = 'SLA_BREACH' AND created_at >= ?").get(c.claim_id, c.status_updated_at).n;
+        if (!already) store.addNotification.run(c.claim_id, 'SLA_BREACH', 'ops_lead', JSON.stringify({ template: 'SLA_BREACH' }), now);
       }
     }
   } catch (e) { console.error('SLA tick failed', e); }
