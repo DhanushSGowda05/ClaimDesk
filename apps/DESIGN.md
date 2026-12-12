@@ -6,10 +6,12 @@ Two separate static apps, two deliberately separate visual worlds (user-confirme
 
 Chosen deliberately over any signature world. The polish is the identity.
 
-- **Tokens**: `--bg #f6f8fb · --card #ffffff · --ink #0f172a · --muted #64748b · --accent #2563eb (interactive work only) · --ok #15803d / --warn #b45309 / --bad #dc2626 (state meaning only) · --radius 14px`.
-- **Type**: Inter (self-hosted variable, `assets/fonts/inter-*.woff2`), 15px base, headings 800/-0.02em. All money in `font-variant-numeric: tabular-nums`, `en-IN` grouping.
-- **Anatomy**: white cards on cool near-white; pill status chips (color-tinted, never decorated); full-width primary button; one motion moment (banner `arrive` keyframe) behind `prefers-reduced-motion`.
-- **States**: `:focus-visible` everywhere (2px accent outline), inline wizard errors (never `alert()`), disabled+aria-busy submit buttons while requests are in flight, guarded fetches with recovery copy.
+- **Tokens**: `--bg #f4f6fa · --card #ffffff · --ink #0f172a · --muted #5b6b83 · --accent #2563eb (interactive work only) · --ok #15803d / --warn #b45309 / --bad #dc2626 (state meaning only) · --radius 16px`.
+- **Type**: Inter (self-hosted variable, `assets/fonts/inter-*.woff2`), 15px base, headings 800/-0.02em, `text-wrap: balance`. All money in `font-variant-numeric: tabular-nums`, `en-IN` grouping.
+- **Anatomy**: sticky blurred app bar; white cards on cool near-white with soft two-layer shadows; pill status chips (color-tinted, never decorated); full-width primary button with inner highlight.
+- **Track screen (the engagement core)**: a tinted **status hero** (icon + plain-words status + what-happens-next + "Updated Today · HH:MM"); a horizontal **journey stepper** (Filed → Documents → Review → Approved → Settled) where done stages are filled blue checks, the active stage is a pulsing ring, and closed claims end in a red ✕; a **visual timeline** — icon nodes on a connecting line, latest event highlighted and pulsing, relative IST times ("Today · 09:41", "Yesterday", "11 Dec · 12:00"). The timeline prefers real audit events and fills in the context anchors the log omits (filed, documents on file, last stage move) so a seeded claim still reads as a story.
+- **Motion**: journey/timeline active node pulse, wizard progress fill, result check pop — all compositor-only, all behind `prefers-reduced-motion`.
+- **States**: `:focus-visible` everywhere (2px accent outline), inline wizard errors (never `alert()`), disabled+aria-busy submit buttons while requests are in flight, guarded fetches with recovery copy, `aria-live` region announcing status changes on the track screen.
 - **Copy**: plain-words statuses from `statusmap.js`; the five-step wizard flow is fixed product truth.
 
 ## Ops desk — The Cause List (court cause-list world)
