@@ -37,6 +37,11 @@ CREATE TABLE IF NOT EXISTS audit_log (
   action TEXT, from_status TEXT, to_status TEXT, rule TEXT,
   detail TEXT, at TEXT
 );
+CREATE TABLE IF NOT EXISTS agent_proposals (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, claim_id TEXT,
+  tool_calls TEXT, recommendation TEXT, reasons TEXT,
+  clause_refs TEXT, draft_message TEXT, status TEXT, created_at TEXT
+);
 `);
 
 module.exports = db;

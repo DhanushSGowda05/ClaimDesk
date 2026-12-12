@@ -27,7 +27,9 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: 'INTERNAL', message: String(err.message || err) });
 });
 
-reset(); // start from seed so the app works out of the box
+// seed only when empty — data must survive a restart (Level 1 checklist)
+const claimCount = store.db.prepare('SELECT COUNT(*) n FROM claims').get().n;
+if (claimCount === 0) reset();
 
 // SLA scheduler: every 60s, run S1–S3 against real clock
 setInterval(() => {

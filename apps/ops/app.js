@@ -3,6 +3,7 @@ const app = document.getElementById('app');
 let officer = localStorage.getItem('cd_officer') || null;
 let filters = { status: '', sort: 'oldest_update', flag: '', q: '' };
 let timer = null;
+let currentClaim = null;
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 function render(html) { app.innerHTML = html; }
@@ -114,6 +115,7 @@ async function refreshRows() {
 // ---------- claim detail ----------
 async function openClaim(id) {
   clearInterval(timer);
+  currentClaim = id;
   const d = await api.get(`/api/claims/${encodeURIComponent(id)}`);
   const c = d.claim, p = d.policy, g = d.garage;
   const s = STATUS[c.status] || { label: c.status, cls: '', icon: '' };
@@ -121,9 +123,11 @@ async function openClaim(id) {
   const actions = {
     REJECT_RECOMMENDED: `<button class="danger" onclick="act('${c.claim_id}','REJECTED')">Confirm rejection (needs note)</button>`,
     MANUAL_REVIEW: `<button class="primary" onclick="act('${c.claim_id}','APPROVED')">Approve ${fmt(c.estimated_payable_inr)}</button>
-                    <button class="danger" onclick="act('${c.claim_id}','REJECTED')">Reject</button>`,
+                    <button class="danger" onclick="act('${c.claim_id}','REJECTED')">Reject</button>
+                    <button class="ghost" onclick="agentReview('${c.claim_id}')">🤖 Review with AI</button>`,
     SENIOR_REVIEW: `<button class="primary" onclick="act('${c.claim_id}','APPROVED')">Approve ${fmt(c.estimated_payable_inr)}</button>
-                    <button class="danger" onclick="act('${c.claim_id}','REJECTED')">Reject</button>`,
+                    <button class="danger" onclick="act('${c.claim_id}','REJECTED')">Reject</button>
+                    <button class="ghost" onclick="agentReview('${c.claim_id}')">🤖 Review with AI</button>`,
     CUSTOMER_CONFIRMATION_PENDING: `<span class="muted small">Waiting on customer's choice (NCB advisory).</span>`,
     FAST_TRACK_APPROVED: `<button class="primary" onclick="act('${c.claim_id}','SETTLED')">Mark settled</button>`,
     APPROVED: `<button class="primary" onclick="act('${c.claim_id}','SETTLED')">Mark settled</button>`,
@@ -166,12 +170,55 @@ async function openClaim(id) {
       <label>Note (goes to audit trail; required for rejections)</label>
       <textarea id="note" rows="2" placeholder="Why this decision"></textarea>
     </div>
+    <div class="panel" id="agentpanel"><h3>AI copilot</h3>
+      <div id="proposals" class="muted small">Loading proposals…</div>
+    </div>
     <div class="panel"><h3>Notifications sent</h3>
       ${(d.notifications || []).map((n) => `<div class="kv">${esc(n.created_at?.slice(0, 16))} · <b>${esc(n.template)}</b> <span class="muted">to ${esc(n.audience)}</span></div>`).join('') || '<span class="muted">None yet.</span>'}</div>
     <div class="panel"><h3>Audit trail</h3><table class="hist">${hist || '<tr><td class="muted">Empty.</td></tr>'}</table></div>
   </div></div>`);
+  loadProposals(id);
 }
 function safeNote(d) { try { const j = JSON.parse(d); return j.note || j.explanation || (j.reasons || []).join(', ') || (j.added || []).join(', ') || ''; } catch { return ''; } }
+
+// ---------- AI copilot ----------
+async function loadProposals(id) {
+  const el = document.getElementById('proposals');
+  if (!el) return;
+  try {
+    const { proposals } = await api.get(`/api/claims/${id}/agent-proposals`);
+    el.innerHTML = proposals.length ? proposals.map((p) => `
+      <div class="proposal">
+        <div><b>${esc(p.recommendation)}</b> <span class="chip mini ${p.recommendation === 'APPROVE' ? 'approved' : p.recommendation === 'REJECT' ? 'rejected' : 'review'}">${p.status}</span></div>
+        <div class="muted small">${(p.reasons || []).map(esc).join(' · ')}</div>
+        <div class="muted small">Clauses: ${(p.clause_refs || []).map(esc).join(', ') || '—'}</div>
+        <div class="draft">"${esc(p.draft_message)}"</div>
+        <details class="muted small"><summary>Tool calls (${p.tool_calls.length}) — grounded in</summary>
+          ${p.tool_calls.map((t) => `<div>🔧 ${esc(t.tool)}(${esc(JSON.stringify(t.args))})</div>`).join('')}</details>
+        ${p.status === 'PENDING' ? `<div class="row mt">
+          <button class="primary" onclick="proposalDecision(${p.id},'APPLY_APPROVE')">Accept → approve</button>
+          <button class="danger" onclick="proposalDecision(${p.id},'APPLY_REJECT')">Accept → reject</button>
+          <button class="ghost" onclick="proposalDecision(${p.id},'DISMISS')">Dismiss</button></div>` : ''}
+      </div>`).join('') : 'No proposals yet. The copilot investigates claims in review — every tool call is logged below in the audit trail.';
+  } catch { el.textContent = 'No proposals yet.'; }
+}
+async function agentReview(id) {
+  const el = document.getElementById('proposals');
+  el.innerHTML = '<div class="muted small">🤖 Copilot is investigating with its tools…</div>';
+  try {
+    const r = await api.send('POST', `/api/claims/${id}/agent-review`, {});
+    openClaim(id);
+  } catch (e) { el.innerHTML = `<div class="warn">Copilot failed: ${esc(e.message || e.error)}</div>`; }
+}
+async function proposalDecision(pid, action) {
+  const note = (document.getElementById('note') || {}).value || '';
+  if (!confirm(`Human decision on proposal: ${action}. You stay in control.`)) return;
+  try {
+    const r = await api.send('POST', `/api/agent/proposals/${pid}/decision`, { action, actor: officer, note });
+    if (r.claim_id) openClaim(r.claim_id); else loadProposals(currentClaim);
+  } catch (e) { alert(e.message || e.error || 'Could not apply'); }
+}
+
 async function act(id, status) {
   const note = (document.getElementById('note') || {}).value || '';
   if (status === 'REJECTED' && !note) return alert('A rejection needs a note for the audit trail and the customer message.');

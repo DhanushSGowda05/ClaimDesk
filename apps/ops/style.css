@@ -48,3 +48,7 @@ table.kv td { border: none; padding: 4px 8px 4px 0; }
 label { display: block; font-size: 12px; font-weight: 600; margin: 10px 0 4px; color: var(--muted); }
 textarea { width: 100%; padding: 9px; border: 1px solid var(--line); border-radius: 8px; font: inherit; }
 .mt { margin-top: 8px; }
+.proposal { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 8px 0; background: #fbfcff; }
+.draft { font-style: italic; background: #f5f8ff; padding: 8px; border-radius: 8px; margin: 6px 0; }
+.ghost { background: none; color: var(--accent); border: 1px solid var(--accent); border-radius: 8px; padding: 10px 16px; font-weight: 600; margin: 4px 2px; }
+summary { cursor: pointer; }
