@@ -128,12 +128,12 @@ router.post('/api/claims/:id/documents', (req, res) => {
   const d = store.runEngine(updated);
   const at = nowIST();
   if (d.status !== c.status) {
-    store.updateClaimDocs.run(JSON.stringify(docs), d.status, at, d.estimatedPayableInr, d.customerPaysInr, d.grossEstimateInr, d.ncbAtStakeInr, JSON.stringify({ rule: d.rule, reasons: d.reasons, explanation: d.explanation, at }));
+    store.updateClaimDocs.run(JSON.stringify(docs), d.status, at, d.estimatedPayableInr, d.customerPaysInr, d.grossEstimateInr, d.ncbAtStakeInr, JSON.stringify({ rule: d.rule, reasons: d.reasons, explanation: d.explanation, at }), c.claim_id);
     const event = d.status === 'DOCS_PENDING' ? 'DOCS_MISSING' : d.status === 'FAST_TRACK_APPROVED' ? 'APPROVED' : d.status === 'CUSTOMER_CONFIRMATION_PENDING' ? 'NCB_ADVISORY' : null;
     if (event) store.addNotification.run(c.claim_id, event, 'customer', JSON.stringify({ template: event, amount: d.estimatedPayableInr, missing: d.missingDocuments, ncb: d.ncbAtStakeInr }), at);
     store.addAudit.run(c.claim_id, 'customer', 'DOCUMENTS_ADDED', c.status, d.status, d.rule, JSON.stringify({ added, explanation: d.explanation }), at);
   } else {
-    store.updateClaimDocs.run(JSON.stringify(docs), d.status, at, d.estimatedPayableInr, d.customerPaysInr, d.grossEstimateInr, d.ncbAtStakeInr, JSON.stringify({ rule: d.rule, reasons: d.reasons, explanation: d.explanation, at }));
+    store.updateClaimDocs.run(JSON.stringify(docs), d.status, at, d.estimatedPayableInr, d.customerPaysInr, d.grossEstimateInr, d.ncbAtStakeInr, JSON.stringify({ rule: d.rule, reasons: d.reasons, explanation: d.explanation, at }), c.claim_id);
     store.addAudit.run(c.claim_id, 'customer', 'DOCUMENTS_ADDED', c.status, d.status, d.rule, JSON.stringify({ added }), at);
   }
   res.json({ claim_id: c.claim_id, status: d.status, flags: d.flags, missing_documents: d.missingDocuments, notifications: store.listNotifications(c.claim_id).map((n) => n.template) });

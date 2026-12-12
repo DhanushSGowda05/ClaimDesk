@@ -1,0 +1,49 @@
+:root {
+  --bg: #f4f6fa; --card: #fff; --ink: #16202e; --muted: #66707f;
+  --accent: #2563eb; --accent-ink: #fff; --ok: #16a34a; --warn: #b45309;
+  --bad: #dc2626; --line: #e4e8f0; --radius: 14px;
+}
+* { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.45; }
+.wrap { max-width: 480px; margin: 0 auto; padding: 16px 14px 60px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin: 10px 0; }
+.center { text-align: center; }
+.muted { color: var(--muted); } .small { font-size: 13px; } .big { font-size: 20px; }
+h1 { font-size: 22px; margin: 8px 0; } h2 { font-size: 17px; margin: 14px 0 6px; } h3 { font-size: 15px; margin: 16px 0 6px; }
+label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 4px; }
+input, select, textarea { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 15px; background: #fff; }
+input:focus, textarea:focus { outline: 2px solid var(--accent); border-color: transparent; }
+button { font: inherit; cursor: pointer; border: none; }
+.primary { background: var(--accent); color: var(--accent-ink); border-radius: 12px; padding: 13px 18px; font-weight: 700; width: 100%; margin-top: 12px; }
+.primary.big { font-size: 17px; padding: 16px; }
+.primary.small { width: auto; margin: 0; padding: 8px 14px; font-size: 13px; }
+.ghost { background: none; color: var(--accent); padding: 12px; font-weight: 600; }
+header { display: flex; justify-content: space-between; align-items: center; margin: 6px 0 10px; }
+header a { color: var(--accent); text-decoration: none; font-weight: 600; }
+.dots { display: flex; gap: 6px; } .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line); } .dot.on { background: var(--accent); }
+.choice { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; background: var(--card); border: 1.5px solid var(--line); border-radius: 12px; padding: 14px; margin: 8px 0; }
+.choice:hover { border-color: var(--accent); }
+.choice .big { font-size: 26px; }
+.badge { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 2px 10px; }
+.badge.net { background: #e7f6ec; color: var(--ok); } .badge.nonnet { background: #fdf1e2; color: var(--warn); }
+.docrow { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.docrow input[type="checkbox"] { width: 20px; height: 20px; margin-top: 2px; }
+.docrow:last-child { border-bottom: none; }
+.docrow.row.between { cursor: default; border-bottom: 1px solid var(--line); }
+.row { display: flex; gap: 8px; } .row.between { justify-content: space-between; align-items: center; }
+.lrow { display: flex; gap: 6px; margin: 6px 0; } .lrow input, .lrow select { padding: 8px; }
+.preview { background: #f8faff; border-color: #d8e3fb; }
+.payrow { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
+.amount { font-weight: 800; color: var(--ink); } .amount.big { font-size: 28px; }
+.banner { background: #eef4ff; border: 1px solid #d8e3fb; border-radius: 10px; padding: 10px 12px; font-size: 14px; margin: 10px 0; }
+.banner.warn { background: #fdf6e7; border-color: #f3e0b3; }
+.banner.ok { background: #eefbf1; border-color: #cdeed8; }
+.error { background: #fdeaea; color: var(--bad); padding: 10px 12px; border-radius: 10px; font-size: 14px; margin-bottom: 8px; }
+.chip { display: inline-flex; gap: 6px; align-items: center; border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 700; background: #eef1f6; }
+.chip.approved { background: #e7f6ec; color: var(--ok); } .chip.review, .chip.hold { background: #eef4ff; color: #1d4ed8; }
+.chip.docs, .chip.choice { background: #fdf6e7; color: var(--warn); } .chip.rejected { background: #fdeaea; color: var(--bad); }
+.chip.closed { background: #eef1f6; color: var(--muted); } .chip.mini { font-size: 11px; padding: 1px 8px; }
+.claimcard { display: block; text-decoration: none; color: inherit; }
+.logo { font-weight: 900; color: var(--accent); font-size: 15px; letter-spacing: 0.5px; }
+.timeline .titem { display: flex; gap: 10px; padding: 6px 0; }
+.tdot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); margin-top: 6px; flex-shrink: 0; }
