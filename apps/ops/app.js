@@ -37,11 +37,12 @@ async function renderQueue() {
   if (filters.status) claims = claims.filter((c) => c.status === filters.status);
   if (filters.flag) claims = claims.filter((c) => (c.last_decision?.reasons || []).join(' ').toUpperCase().includes(filters.flag) || (c.last_decision || {}).rule === filters.flag);
   const sorters = {
-    oldest_update: (a, b) => (a.status_updated_at || '').localeCompare(b.status_updated_at || ''),
-    newest: (a, b) => (b.created_at || '').localeCompare(a.created_at || ''),
-    payout: (a, b) => (b.estimated_payable_inr || 0) - (a.estimated_payable_inr || 0),
+    oldest_update: (a, b) => done(a) - done(b) || (a.status_updated_at || '').localeCompare(b.status_updated_at || ''),
+    newest: (a, b) => done(a) - done(b) || (b.created_at || '').localeCompare(a.created_at || ''),
+    payout: (a, b) => done(a) - done(b) || (b.estimated_payable_inr || 0) - (a.estimated_payable_inr || 0),
     incident: (a, b) => (b.incident_date || '').localeCompare(a.incident_date || ''),
   };
+  const done = (c) => ['SETTLED', 'REJECTED', 'AUTO_CLOSED', 'WITHDRAWN'].includes(c.status) ? 1 : 0;
   claims.sort(sorters[filters.sort] || sorters.oldest_update);
 
   const rows = claims.map((c) => {
@@ -94,11 +95,12 @@ async function refreshRows() {
   if (filters.q) list = list.filter((c) => (c.claim_id + c.policy_no).toLowerCase().includes(filters.q.toLowerCase()));
   if (filters.status) list = list.filter((c) => c.status === filters.status);
   const sorters = {
-    oldest_update: (a, b) => (a.status_updated_at || '').localeCompare(b.status_updated_at || ''),
-    newest: (a, b) => (b.created_at || '').localeCompare(a.created_at || ''),
-    payout: (a, b) => (b.estimated_payable_inr || 0) - (a.estimated_payable_inr || 0),
+    oldest_update: (a, b) => done(a) - done(b) || (a.status_updated_at || '').localeCompare(b.status_updated_at || ''),
+    newest: (a, b) => done(a) - done(b) || (b.created_at || '').localeCompare(a.created_at || ''),
+    payout: (a, b) => done(a) - done(b) || (b.estimated_payable_inr || 0) - (a.estimated_payable_inr || 0),
     incident: (a, b) => (b.incident_date || '').localeCompare(a.incident_date || ''),
   };
+  const done = (c) => ['SETTLED', 'REJECTED', 'AUTO_CLOSED', 'WITHDRAWN'].includes(c.status) ? 1 : 0;
   list.sort(sorters[filters.sort] || sorters.oldest_update);
   document.getElementById('rows').innerHTML = list.map((c) => {
     const s = STATUS[c.status] || { label: c.status, cls: '', icon: '' };

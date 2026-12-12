@@ -63,7 +63,17 @@ const listClaims = (filters = {}) => {
     payout: 'estimated_payable_inr DESC', incident: 'incident_date DESC',
   };
   sql += ' ORDER BY ' + (sortMap[filters.sort] || 'status_updated_at ASC');
-  return db.prepare(sql).all(...params).map(rowToClaim);
+  return db.prepare(sql).all(...params).map(rowToClaim).map((c) => {
+    // seed claims carry no cached engine output — recompute fresh for display
+    if (!c.estimated_payable_inr && c.claim_type) {
+      try {
+        const d = runEngine(c);
+        c.estimated_payable_inr = d.estimatedPayableInr;
+        c.customer_pays_inr = d.customerPaysInr;
+      } catch {}
+    }
+    return c;
+  });
 };
 
 // ---- notifications (outbox) ----

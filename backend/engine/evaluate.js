@@ -81,16 +81,16 @@ function evaluate(claim, policy, garage, history) {
     explanation = `R5: ${reasons.join(' + ')} → manual review.`;
   } else if (ncb > 0 && payable < ncb) {
     status = 'CUSTOMER_CONFIRMATION_PENDING'; event = 'NCB_ADVISORY'; flags.push('NCB_ADVISORY');
-    rule = 'R6'; reasons = [`payout ₹${payable} < NCB at stake ₹${ncb}`];
-    explanation = `R6: claim pays ₹${payable} but would reset NCB worth ₹${ncb} → customer decides.`;
+    rule = 'R6'; reasons = [`payout ₹${payable.toLocaleString('en-IN')} < NCB at stake ₹${ncb.toLocaleString('en-IN')}`];
+    explanation = `R6: claim pays ₹${payable.toLocaleString('en-IN')} but would reset NCB worth ₹${ncb.toLocaleString('en-IN')} → customer decides.`;
   } else if (payable <= 25000 && garage && garage.network) {
     status = 'FAST_TRACK_APPROVED'; event = 'APPROVED';
-    rule = 'R7'; reasons = [`payout ₹${payable} ≤ ₹25,000`, 'network garage'];
-    explanation = `R7: payout ₹${payable} ≤ ₹25,000, network garage → fast track.`;
+    rule = 'R7'; reasons = [`payout ₹${payable.toLocaleString('en-IN')} ≤ ₹25,000`, 'network garage'];
+    explanation = `R7: payout ₹${payable.toLocaleString('en-IN')} ≤ ₹25,000, network garage → fast track.`;
   } else {
     status = 'MANUAL_REVIEW';
     rule = 'R8';
-    reasons = payable > 25000 ? [`payout ₹${payable} > ₹25,000`] : ['garage not in network'];
+    reasons = payable > 25000 ? [`payout ₹${payable.toLocaleString('en-IN')} > ₹25,000`] : ['garage not in network'];
     explanation = `R8: ${reasons[0]} → manual review.`;
   }
 

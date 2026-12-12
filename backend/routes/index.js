@@ -110,9 +110,10 @@ router.get('/api/claims/:id', (req, res) => {
   const garage = store.getGarage(c.garage_id);
   const d = store.runEngine(c); // recompute flags/missing fresh — they can't go stale
   res.json({
-    claim: c, policy, garage,
+    claim: { ...c, estimated_payable_inr: c.estimated_payable_inr || d.estimatedPayableInr, customer_pays_inr: c.customer_pays_inr || d.customerPaysInr },
+    policy, garage,
     flags: d.flags, missing_documents: d.missingDocuments,
-    decision: { ...c.last_decision, ncb_at_stake_inr: d.ncbAtStakeInr },
+    decision: { rule: d.rule, reasons: d.reasons, explanation: d.explanation, ncb_at_stake_inr: d.ncbAtStakeInr, stored: c.last_decision },
     breakdown: d.breakdown, notifications: store.listNotifications(c.claim_id),
     history: store.listAudit(c.claim_id),
   });
