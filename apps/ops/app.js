@@ -15,7 +15,7 @@ function renderLogin() {
     <div class="brand">ClaimDesk · SureDrive</div>
     <h1>Who's on shift?</h1>
     <p>Your name goes on every order in the record.</p>
-    <input id="name" placeholder="e.g. Arjun" autofocus aria-label="Your name">
+    <input id="name" type="text" placeholder="e.g. Arjun" autofocus aria-label="Your name">
     <button class="primary" onclick="signIn()">Open the desk</button>
   </div></div>`);
   document.getElementById('name').addEventListener('keydown', (e) => { if (e.key === 'Enter') signIn(); });
@@ -54,8 +54,8 @@ function nextListing(c) {
     return { text: `48h review · ${48 - age * 24 > 0 ? Math.max(1, 2 - age) : 0}d left`, cls: '' };
   }
   if (s.sla === 'docs') {
-    if (age >= 14) return { text: `OVERDUE · ${age}d past 15-day rule`, cls: 'over' };
-    return { text: `15-day docs rule · ${14 - age}d left`, cls: '' };
+    if (age >= 15) return { text: `OVERDUE · ${age - 15}d past 15-day rule`, cls: 'over' };
+    return { text: `15-day docs rule · ${15 - age}d left`, cls: '' };
   }
   if (s.sla === 'choice') return { text: 'Awaiting party', cls: '' };
   if (isDone(c)) return { text: 'Disposed', cls: 'done' };
@@ -66,7 +66,7 @@ function queueRow(c) {
   const listing = nextListing(c);
   const fresh = seenUpdatedAt[c.claim_id] && seenUpdatedAt[c.claim_id] !== c.status_updated_at ? ' fresh' : '';
   seenUpdatedAt[c.claim_id] = c.status_updated_at;
-  return `<tr onclick="openClaim('${c.claim_id}')" class="matter ${isDone(c) ? 'disposed' : ''}${fresh}" tabindex="0" onkeydown="if(event.key==='Enter')openClaim('${c.claim_id}')" title="Open matter ${esc(c.claim_id)}">
+  return `<tr onclick="openClaim('${c.claim_id}')" class="matter ${isDone(c) ? 'disposed' : ''}${fresh}" tabindex="0" role="button" aria-label="Open matter ${esc(c.claim_id)}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openClaim('${c.claim_id}')}" title="Open matter ${esc(c.claim_id)}">
     <td class="no">${esc(c.claim_id)}</td>
     <td>${esc(c.policy_no)}</td>
     <td>${esc(c.claim_type)}</td>
@@ -127,7 +127,13 @@ async function refreshRows() {
 async function openClaim(id) {
   clearInterval(timer);
   currentClaim = id;
-  const d = await api.get(`/api/claims/${encodeURIComponent(id)}`);
+  let d;
+  try { d = await api.get(`/api/claims/${encodeURIComponent(id)}`); }
+  catch {
+    render(`<div class="masthead"><h1>The Cause List</h1><nav><a href="#" onclick="renderQueue();return false">← Back to the list</a></nav></div>
+      <div class="empty">Could not open matter ${esc(id)}.<br>The desk could not reach the record — try again.</div>`);
+    return;
+  }
   const c = d.claim, p = d.policy, g = d.garage;
   const s = STATUS[c.status] || { label: c.status, cls: 'docs', code: '··', stage: c.status };
   const listing = nextListing(c);
@@ -252,7 +258,13 @@ async function act(id, status) {
 // ---------- outbox ----------
 async function renderOutbox() {
   clearInterval(timer);
-  const { notifications } = await api.get('/api/notifications');
+  let notifications;
+  try { ({ notifications } = await api.get('/api/notifications')); }
+  catch {
+    render(`<div class="masthead"><h1>Outbox</h1><nav><a href="#" onclick="renderQueue();return false">← The Cause List</a></nav></div>
+      <div class="empty">Could not load the outbox.<br>The desk could not reach the record — try again.</div>`);
+    return;
+  }
   render(`
   <div class="masthead">
     <h1>Outbox <em>— correspondence dispatched</em></h1>
