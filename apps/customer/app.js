@@ -45,8 +45,8 @@ function renderIdentify(error) {
     <p class="muted">Find your policy to start. No account needed.</p>
     ${error ? `<div class="error" role="alert">${esc(error)}</div>` : ''}
     <label for="pno">Policy Number</label>
-    <input id="pno" placeholder="e.g. MP-1006…" autocapitalize="characters" autocomplete="off" spellcheck="false">
-    <label for="reg">Vehicle Registration</label>
+    <input id="pno" placeholder="e.g. MP-1006…" autocapitalize="characters" autocomplete="off" spellcheck="false" required>
+    <label for="reg">Vehicle Registration <span class="muted small">(optional — it just confirms it's you)</span></label>
     <input id="reg" placeholder="e.g. KA-03-LM-4321…" autocapitalize="characters" autocomplete="off" spellcheck="false">
     <button class="primary big" onclick="identify()" ${identifyBusy ? 'disabled aria-busy="true"' : ''}>${identifyBusy ? 'Looking up your policy…' : 'Find My Policy'}</button>
     <p class="muted small" style="margin-top:14px">Just had an accident? Start now and add papers later.</p>
@@ -64,11 +64,11 @@ async function identify() {
   const pno = document.getElementById('pno').value.trim().toUpperCase();
   const reg = document.getElementById('reg').value.trim().toUpperCase();
   identifyState.pno = pno; identifyState.reg = reg;
-  if (!pno || !reg) return renderIdentify('Please fill in both fields.');
+  if (!pno) return renderIdentify('Please enter your policy number. It is in your policy SMS or email.');
   identifyBusy = true;
   renderIdentify();
   try {
-    const { policy } = await api.get(`/api/policies?policy_no=${encodeURIComponent(pno)}&reg_no=${encodeURIComponent(reg)}`);
+    const { policy } = await api.get(`/api/policies?policy_no=${encodeURIComponent(pno)}${reg ? `&reg_no=${encodeURIComponent(reg)}` : ''}`);
     store.policy = policy;
     renderHome();
   } catch (e) { renderIdentify(e.message || 'We could not find that policy. Check your policy card or call us.'); }
