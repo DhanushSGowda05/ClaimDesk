@@ -1,6 +1,6 @@
 # DESIGN.md — ClaimDesk frontends
 
-Two separate static apps, two deliberately separate visual worlds (user-confirmed standing commitment, see PRODUCT.md). No shared module, no build step; each app hardcodes `API = 'http://localhost:8000'` in its own `api.js`.
+Two separate static apps sharing **one design system** (user-confirmed unification, Dec 2026 — supersedes the earlier two-worlds decision). No shared module, no build step; each app hardcodes `API = 'http://localhost:8000'` in its own `api.js`. Identical tokens, type, chips and brand; the only difference is density — a phone column vs a wide desk board.
 
 ## Customer app — the category standard (canon, quality bar: ACKO)
 
@@ -14,16 +14,16 @@ Chosen deliberately over any signature world. The polish is the identity.
 - **States**: `:focus-visible` everywhere (2px accent outline), inline wizard errors (never `alert()`), disabled+aria-busy submit buttons while requests are in flight, guarded fetches with recovery copy, `aria-live` region announcing status changes on the track screen.
 - **Copy**: plain-words statuses from `statusmap.js`; the five-step wizard flow is fixed product truth.
 
-## Ops desk — The Cause List (court cause-list world)
+## Ops desk — the same canon, at desk density
 
-The claims queue as a court's day board. Assigned by roll, user-confirmed.
+One system with the customer app (user-confirmed unification). A claims desk, not a themed artifact.
 
-- **Tokens**: `--paper #f4efe3 · --paper-raise #fdfaf2 · --ink #211c15 · --ink-soft #5c5342 · --rule #d9d1bd · --green #166534 · --red #991b1b · --amber #92600a · --plate #21382b (the only colored panel)`.
-- **Type**: Source Serif 4 (self-hosted variable, `assets/fonts/source-serif-4-*.woff2`; italics synthesized from the upright variable file) for matter rows, listings, orders; Inter for controls and labels.
-- **Signature**: stage-code stamps (DR · MR · SR · CP · FT · AP · RR · RJ · ST · AC · WD) in a key rail under the masthead; the SLA clock rendered as an italic amber **next listing** column — bold red when overdue ("OVERDUE · Nd past 48h limit / 15-day rule"); disposed matters dimmed and struck in red ink.
-- **Quarantined color**: the engine's decision is the single deep-green plate on the screen; everything else is paper and ink.
-- **Motion**: one re-list highlight — rows whose `status_updated_at` changed between 4s polls shade in briefly (`relist` keyframe, reduced-motion aware).
-- **Vocabulary**: masthead "The Cause List — SureDrive Claims Desk", matters not claims, "Orders of the record" (audit trail), "Correspondence" (notifications), rejection note "for the record".
+- **Tokens**: identical to the customer app — `--bg #f4f6fa · --card #ffffff · --ink #0f172a · --muted #5b6b83 · --accent #2563eb` (all interactive work) · ok/warn/bad state tints · `--radius 16px`.
+- **Type**: Inter only (self-hosted variable, `assets/fonts/inter-*.woff2`), 14.5px base, uppercase 11px table headers, tabular numerals for claim IDs and money.
+- **Anatomy**: same sticky blurred app bar with the same blue-check brand mark ("ClaimDesk Ops"); the queue table and every detail section are white cards with the same border/shadow/chips as the customer app. Status chips are the *same* `chip` classes as the customer app (`📄 Documents needed`, `⚡ Fast-tracked`…) — statuses read identically from either vantage point.
+- **Desk-specific**: the SLA clock per row (amber while counting, red pill when overdue); the engine decision as the one tinted card — blue `--accent-soft`, mirroring the customer status hero; a claim that moves between 4s polls briefly highlights (`relist`, reduced-motion aware); `translate="no"` on claim/policy IDs.
+- **States**: `:focus-visible` everywhere (2px accent outline), keyboard-operable rows, rejection requires a note (guarded), confirm dialogs on every state change, copilot proposals are accept/dismiss only.
+- **Copy**: plain claims vocabulary, matching the customer app — claims not matters, History, Notifications, Outbox. The copilot proposes, humans decide (buttons say so).
 
 ## Shared hard rules (both apps)
 
@@ -35,4 +35,4 @@ The claims queue as a court's day board. Assigned by roll, user-confirmed.
 
 ## Provenance
 
-Review captures in `.impeccable/review/` (`desktop.png`, `mobile.png`, `ops-cause-list.jpeg`). Direction contracts in `.impeccable/surfaces/`. Decision sketches in `.impeccable/mocks/decision/` (chosen: `customer-canon.html`, `ops-cause-list.html`).
+Review captures in `.impeccable/review/` (`desktop.png`, `mobile.png`, `ops-cause-list.jpeg` — the ops capture now shows the unified canon desk). Direction contracts in `.impeccable/surfaces/`. Decision sketches in `.impeccable/mocks/decision/` (historical: `customer-canon.html` and `ops-cause-list.html` were the originally chosen worlds; the ops desk was later unified onto the canon system by user decision, Dec 2026).

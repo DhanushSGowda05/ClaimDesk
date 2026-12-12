@@ -33,7 +33,7 @@ A judge (or user) files a claim on their phone and, seconds later, watches it ap
 
 ## Standing design commitments (user-confirmed)
 
-- **Two separate visual worlds**, one per app — never one shared theme.
-- **Customer app: the category standard.** Chosen deliberately over any signature world; its craft bar is **ACKO's app**. Conventions embraced at full fidelity, no irony, no smuggled quirk.
-- **Ops desk: The Cause List.** Court cause-list register — warm paper, Source Serif matter rows, stage-code stamps, italic amber "next listing" (SLA clock), red overdue ink, engine order as the one colored plate.
+- **One shared design system across both apps** (supersedes the earlier two-worlds decision; user-confirmed Dec 2026): both apps use the canon system — identical tokens (`--bg #f4f6fa`, one blue accent, Inter, pill chips, white cards, 16px radius). The only difference is density: the customer app is a phone column, the ops desk a wide two-column board.
+- **Craft bar: the category standard.** Chosen deliberately over any signature world; its benchmark is **ACKO's app**. Conventions embraced at full fidelity, no irony, no smuggled quirk.
+- **Ops-specific accents kept**: SLA clock in amber (red when overdue), the engine decision as a blue-tinted card mirroring the customer status hero.
 
