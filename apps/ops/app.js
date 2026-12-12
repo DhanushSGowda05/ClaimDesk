@@ -27,38 +27,43 @@ function signIn() {
 }
 
 // ---------- queue ----------
+const DONE_STATUSES = ['SETTLED', 'REJECTED', 'AUTO_CLOSED', 'WITHDRAWN'];
+const isOpen = (c) => !DONE_STATUSES.includes(c.status);
+const isDone = (c) => DONE_STATUSES.includes(c.status) ? 1 : 0;
+const SORTERS = {
+  oldest_update: (a, b) => isDone(a) - isDone(b) || (a.status_updated_at || '').localeCompare(b.status_updated_at || ''),
+  newest: (a, b) => isDone(a) - isDone(b) || (b.created_at || '').localeCompare(a.created_at || ''),
+  payout: (a, b) => isDone(a) - isDone(b) || (b.estimated_payable_inr || 0) - (a.estimated_payable_inr || 0),
+  incident: (a, b) => (b.incident_date || '').localeCompare(a.incident_date || ''),
+};
+// single source of truth for filter + sort, used by first render and every poll
+function applyQueue(claims) {
+  if (filters.q) claims = claims.filter((c) => (c.claim_id + c.policy_no).toLowerCase().includes(filters.q.toLowerCase()));
+  if (filters.status) claims = claims.filter((c) => c.status === filters.status);
+  if (filters.flag) claims = claims.filter((c) => (c.last_decision?.reasons || []).join(' ').toUpperCase().includes(filters.flag) || (c.last_decision || {}).rule === filters.flag);
+  return claims.sort(SORTERS[filters.sort] || SORTERS.oldest_update);
+}
+function queueRow(c) {
+  const s = STATUS[c.status] || { label: c.status, cls: '', icon: '' };
+  const age = c.status_updated_at ? Math.floor((Date.now() - new Date(c.status_updated_at + '+05:30').getTime()) / 86400000) : 0;
+  const slaRisk = ['MANUAL_REVIEW', 'SENIOR_REVIEW'].includes(c.status) && age >= 2 ? '⚠' : c.status === 'DOCS_PENDING' && age >= 14 ? '⚠' : '';
+  return `<tr onclick="openClaim('${c.claim_id}')" class="${isDone(c) ? 'done' : ''}" tabindex="0" onkeydown="if(event.key==='Enter')openClaim('${c.claim_id}')" title="Open ${esc(c.claim_id)}">
+    <td><b>${esc(c.claim_id)}</b></td>
+    <td>${esc(c.policy_no)}</td>
+    <td>${esc(c.claim_type)}</td>
+    <td><span class="chip ${s.cls}">${s.icon} ${s.label}</span>${slaRisk}</td>
+    <td class="r">${c.estimated_payable_inr ? fmt(c.estimated_payable_inr) : '—'}</td>
+    <td class="r">${age}d</td>
+    <td class="muted">${esc((c.status_updated_at || '').slice(5, 10))}</td>
+  </tr>`;
+}
 async function renderQueue() {
   clearInterval(timer);
   let claims = [];
   try { claims = (await api.get('/api/claims')).claims; } catch {}
-  // client-side flag filter: recompute nothing — flags live in decision cache; use last_decision
-  const open = claims.filter((c) => !['SETTLED', 'REJECTED', 'AUTO_CLOSED', 'WITHDRAWN'].includes(c.status));
-  if (filters.q) claims = claims.filter((c) => (c.claim_id + c.policy_no).toLowerCase().includes(filters.q.toLowerCase()));
-  if (filters.status) claims = claims.filter((c) => c.status === filters.status);
-  if (filters.flag) claims = claims.filter((c) => (c.last_decision?.reasons || []).join(' ').toUpperCase().includes(filters.flag) || (c.last_decision || {}).rule === filters.flag);
-  const sorters = {
-    oldest_update: (a, b) => done(a) - done(b) || (a.status_updated_at || '').localeCompare(b.status_updated_at || ''),
-    newest: (a, b) => done(a) - done(b) || (b.created_at || '').localeCompare(a.created_at || ''),
-    payout: (a, b) => done(a) - done(b) || (b.estimated_payable_inr || 0) - (a.estimated_payable_inr || 0),
-    incident: (a, b) => (b.incident_date || '').localeCompare(a.incident_date || ''),
-  };
-  const done = (c) => ['SETTLED', 'REJECTED', 'AUTO_CLOSED', 'WITHDRAWN'].includes(c.status) ? 1 : 0;
-  claims.sort(sorters[filters.sort] || sorters.oldest_update);
-
-  const rows = claims.map((c) => {
-    const s = STATUS[c.status] || { label: c.status, cls: '', icon: '' };
-    const age = c.status_updated_at ? Math.floor((Date.now() - new Date(c.status_updated_at + '+05:30').getTime()) / 86400000) : 0;
-    const slaRisk = ['MANUAL_REVIEW', 'SENIOR_REVIEW'].includes(c.status) && age >= 2 ? '⚠' : c.status === 'DOCS_PENDING' && age >= 14 ? '⚠' : '';
-    return `<tr onclick="openClaim('${c.claim_id}')" class="${['SETTLED','REJECTED','AUTO_CLOSED','WITHDRAWN'].includes(c.status) ? 'done' : ''}">
-      <td><b>${esc(c.claim_id)}</b></td>
-      <td>${esc(c.policy_no)}</td>
-      <td>${esc(c.claim_type)}</td>
-      <td><span class="chip ${s.cls}">${s.icon} ${s.label}</span>${slaRisk}</td>
-      <td class="r">${c.estimated_payable_inr ? fmt(c.estimated_payable_inr) : '—'}</td>
-      <td class="r">${age}d</td>
-      <td class="muted">${esc((c.status_updated_at || '').slice(5, 10))}</td>
-    </tr>`;
-  }).join('');
+  const open = claims.filter(isOpen);
+  const shown = applyQueue([...claims]);
+  const rows = shown.map(queueRow).join('');
 
   render(`
   <header>
@@ -79,7 +84,7 @@ async function renderQueue() {
       <option value="payout" ${filters.sort === 'payout' ? 'selected' : ''}>Highest payout</option>
       <option value="incident" ${filters.sort === 'incident' ? 'selected' : ''}>Latest incident</option>
     </select>
-    <span class="muted small">${open.length} open · ${claims.length} shown</span>
+    <span class="muted small">${open.length} open · ${shown.length} shown</span>
   </div>
   ${claims.length ? `<table><thead><tr><th>Claim</th><th>Policy</th><th>Type</th><th>Status</th><th class="r">Est. payout</th><th class="r">Age</th><th>Updated</th></tr></thead><tbody id="rows">${rows}</tbody></table>
   <div class="muted small">⚠ marks claims at/near SLA limits (48h review · 15d docs). Click any row.</div>` : `
@@ -90,28 +95,8 @@ async function renderQueue() {
 async function refreshRows() {
   // re-fetch and re-render tbody only if we're still on the queue screen
   if (!document.getElementById('rows')) return;
-  const claims = (await api.get('/api/claims')).claims;
-  let list = claims;
-  if (filters.q) list = list.filter((c) => (c.claim_id + c.policy_no).toLowerCase().includes(filters.q.toLowerCase()));
-  if (filters.status) list = list.filter((c) => c.status === filters.status);
-  const sorters = {
-    oldest_update: (a, b) => done(a) - done(b) || (a.status_updated_at || '').localeCompare(b.status_updated_at || ''),
-    newest: (a, b) => done(a) - done(b) || (b.created_at || '').localeCompare(a.created_at || ''),
-    payout: (a, b) => done(a) - done(b) || (b.estimated_payable_inr || 0) - (a.estimated_payable_inr || 0),
-    incident: (a, b) => (b.incident_date || '').localeCompare(a.incident_date || ''),
-  };
-  const done = (c) => ['SETTLED', 'REJECTED', 'AUTO_CLOSED', 'WITHDRAWN'].includes(c.status) ? 1 : 0;
-  list.sort(sorters[filters.sort] || sorters.oldest_update);
-  document.getElementById('rows').innerHTML = list.map((c) => {
-    const s = STATUS[c.status] || { label: c.status, cls: '', icon: '' };
-    const age = c.status_updated_at ? Math.floor((Date.now() - new Date(c.status_updated_at + '+05:30').getTime()) / 86400000) : 0;
-    const slaRisk = ['MANUAL_REVIEW', 'SENIOR_REVIEW'].includes(c.status) && age >= 2 ? '⚠' : c.status === 'DOCS_PENDING' && age >= 14 ? '⚠' : '';
-    return `<tr onclick="openClaim('${c.claim_id}')" class="${['SETTLED','REJECTED','AUTO_CLOSED','WITHDRAWN'].includes(c.status) ? 'done' : ''}">
-      <td><b>${esc(c.claim_id)}</b></td><td>${esc(c.policy_no)}</td><td>${esc(c.claim_type)}</td>
-      <td><span class="chip ${s.cls}">${s.icon} ${s.label}</span>${slaRisk}</td>
-      <td class="r">${c.estimated_payable_inr ? fmt(c.estimated_payable_inr) : '—'}</td>
-      <td class="r">${age}d</td><td class="muted">${esc((c.status_updated_at || '').slice(5, 10))}</td></tr>`;
-  }).join('');
+  const { claims } = await api.get('/api/claims');
+  document.getElementById('rows').innerHTML = applyQueue(claims).map(queueRow).join('');
 }
 
 // ---------- claim detail ----------
