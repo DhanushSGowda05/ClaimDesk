@@ -81,7 +81,7 @@ function pollHome() {
 }
 function claimCard(c) {
   const s = STATUS[c.status] || { icon: '📋', human: c.status, next: '' };
-  return `<a class="card claimcard" href="#" onclick="renderTrack('${c.claim_id}');return false">
+  return `<a class="claimcard" href="#" onclick="renderTrack('${c.claim_id}');return false">
     <div class="row"><b>${esc(c.claim_id)}</b><span class="muted small">${esc(c.claim_type)}</span></div>
     <div>${s.icon} ${esc(s.human)}</div>
     ${c.estimated_payable_inr ? `<div class="amount">${fmt(c.estimated_payable_inr)}</div>` : ''}
