@@ -1,0 +1,32 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "ClaimDesk: Start everything",
+      "type": "shell",
+      "command": "npm run install:all && (npm run backend & npm run customer & npm run ops)",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "name": "claimdesk-servers" }
+    },
+    {
+      "label": "ClaimDesk: Run tests",
+      "type": "shell",
+      "command": "npm test",
+      "problemMatcher": [],
+      "group": { "kind": "test", "isDefault": true }
+    },
+    {
+      "label": "ClaimDesk: Verify (tests + judges' checker)",
+      "type": "shell",
+      "command": "npm run install:all && npm run verify",
+      "problemMatcher": []
+    },
+    {
+      "label": "ClaimDesk: Reset DB to seed",
+      "type": "shell",
+      "command": "npm run reset",
+      "problemMatcher": []
+    }
+  ]
+}

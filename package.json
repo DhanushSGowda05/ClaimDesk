@@ -1,0 +1,17 @@
+{
+  "name": "claimdesk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Car-insurance claims: customer app + ops desk + rules-engine backend",
+  "scripts": {
+    "install:all": "cd backend && npm install",
+    "backend": "cd backend && node server.js",
+    "customer": "node apps/server.js apps/customer 3000",
+    "ops": "node apps/server.js apps/ops 3001",
+    "start": "npm run backend & npm run customer & npm run ops & echo 'backend :8000 · customer :3000 · ops :3001'",
+    "test": "cd backend && node --test \"tests/*.test.js\"",
+    "check": "python3 check_practice.py http://localhost:8000",
+    "verify": "npm test && npm run check",
+    "reset": "curl -s -X POST http://localhost:8000/api/admin/reset && echo ' reset to seed'"
+  }
+}
