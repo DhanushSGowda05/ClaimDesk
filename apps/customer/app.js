@@ -16,6 +16,9 @@ let wizard = {}; // draft state
 
 function render(html) { app.innerHTML = html; }
 function esc(s) { return String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+// All product timestamps are IST-naive strings — never UTC from toISOString.
+const istNow = () => new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 19);
+const istDate = () => istNow().slice(0, 10);
 
 // ---------- Identify ----------
 function renderIdentify(error) {
@@ -25,24 +28,32 @@ function renderIdentify(error) {
     <h1>Let's get your claim moving.</h1>
     <p class="muted">Find your policy to start. No account needed.</p>
     ${error ? `<div class="error">${esc(error)}</div>` : ''}
-    <label>Policy number</label>
-    <input id="pno" placeholder="MP-1006" autocapitalize="characters">
-    <label>Vehicle registration</label>
-    <input id="reg" placeholder="KA-03-LM-4321" autocapitalize="characters">
-    <button class="primary" onclick="identify()">Find my policy</button>
+    <label for="pno">Policy number</label>
+    <input id="pno" placeholder="MP-1006" autocapitalize="characters" autocomplete="off">
+    <label for="reg">Vehicle registration</label>
+    <input id="reg" placeholder="KA-03-LM-4321" autocapitalize="characters" autocomplete="off">
+    <button class="primary" onclick="identify()" ${identifyBusy ? 'disabled aria-busy="true"' : ''}>${identifyBusy ? 'Looking up your policy…' : 'Find my policy'}</button>
     <p class="muted small">Just had an accident? You can start now and add papers later.</p>
     <p class="muted small">Trouble finding it? Call us: 1800-123-4567</p>
   </div>`);
+  document.getElementById('pno').value = identify.pno || '';
+  document.getElementById('reg').value = identify.reg || '';
 }
+let identifyBusy = false;
 async function identify() {
+  if (identifyBusy) return;
   const pno = document.getElementById('pno').value.trim().toUpperCase();
   const reg = document.getElementById('reg').value.trim().toUpperCase();
+  identify.pno = pno; identify.reg = reg;
   if (!pno || !reg) return renderIdentify('Please fill in both fields.');
+  identifyBusy = true;
+  renderIdentify();
   try {
     const { policy } = await api.get(`/api/policies?policy_no=${encodeURIComponent(pno)}&reg_no=${encodeURIComponent(reg)}`);
     store.policy = policy;
     renderHome();
   } catch (e) { renderIdentify(e.message || 'We could not find that policy. Check your policy card or call us.'); }
+  identifyBusy = false;
 }
 
 // ---------- Home ----------
@@ -80,10 +91,10 @@ function pollHome() {
   }, 6000);
 }
 function claimCard(c) {
-  const s = STATUS[c.status] || { icon: '📋', human: c.status, next: '' };
+  const s = STATUS[c.status] || { icon: '📋', human: c.status, next: '', chip: 'closed' };
   return `<a class="claimcard" href="#" onclick="renderTrack('${c.claim_id}');return false">
-    <div class="row"><b>${esc(c.claim_id)}</b><span class="muted small">${esc(c.claim_type)}</span></div>
-    <div>${s.icon} ${esc(s.human)}</div>
+    <div class="row between"><b>${esc(c.claim_id)}</b><span class="chip mini ${s.chip}">${s.icon} ${esc(s.human)}</span></div>
+    <div class="muted small">${esc(c.claim_type)}</div>
     ${c.estimated_payable_inr ? `<div class="amount">${fmt(c.estimated_payable_inr)}</div>` : ''}
     <div class="muted small">Updated ${esc((c.status_updated_at || '').slice(0, 10))} · tap to track →</div>
   </a>`;
@@ -102,18 +113,20 @@ async function renderWizard() {
   if (s === 1) body = `<h2>What happened?</h2>` + CLAIM_TYPES.map((t) =>
     `<button class="choice" onclick="pickType('${t.id}')"><span class="big">${t.icon}</span><b>${t.label}</b><span class="muted small">${t.desc}</span></button>`).join('');
   if (s === 2) body = `<h2>When + what</h2>
-    <label>When did it happen?</label><input type="date" id="idate" value="${wizard.incident_date}" max="${new Date().toISOString().slice(0, 10)}" onchange="wizard.incident_date=this.value">
-    <label>Tell us in your words</label>
+    <label for="idate">When did it happen?</label><input type="date" id="idate" value="${wizard.incident_date}" max="${istDate()}" onchange="wizard.incident_date=this.value">
+    <label for="desc">Tell us in your words</label>
     <textarea id="desc" rows="4" placeholder="e.g. Reversed into a pole; rear bumper cracked." oninput="wizard.description=this.value">${esc(wizard.description)}</textarea>`;
   if (s === 3) {
     let garages;
     try { garages = (await api.get('/api/garages')).garages; }
-    catch { body = `<h2>Where will repairs happen?</h2><div class="error">Could not load garages. Check your connection, then go back and return to this step.</div>`; }
-    body = `<h2>Where will repairs happen?</h2>` + (garages || []).map((g) => `
-      <button class="choice" onclick="pickGarage('${g.garage_id}')">
-        <b>${esc(g.name)}</b><span class="muted small">${esc(g.city)}</span>
-        ${g.network ? '<span class="badge net">★ Network — cashless, we pay the garage</span>' : '<span class="badge nonnet">Reimbursement — you pay, we reimburse</span>'}
-      </button>`).join('');
+    catch { garages = null; }
+    body = garages
+      ? `<h2>Where will repairs happen?</h2>` + garages.map((g) => `
+        <button class="choice" onclick="pickGarage('${g.garage_id}')">
+          <b>${esc(g.name)}</b><span class="muted small">${esc(g.city)}</span>
+          ${g.network ? '<span class="badge net">★ Network — cashless, we pay the garage</span>' : '<span class="badge nonnet">Reimbursement — you pay, we reimburse</span>'}
+        </button>`).join('')
+      : `<h2>Where will repairs happen?</h2><div class="error">Could not load garages. Check your connection, then go back and return to this step.</div>`;
   }
   if (s === 4) {
     let docs = [];
@@ -129,7 +142,7 @@ async function renderWizard() {
   }
   if (s === 5) {
     let pre;
-    try { pre = await api.send('POST', '/api/preview', { ...wizard, policy_no: store.policy.policy_no, reported_at: new Date().toISOString().slice(0, 19) }); }
+    try { pre = await api.send('POST', '/api/preview', { ...wizard, policy_no: store.policy.policy_no, reported_at: istNow() }); }
     catch {
       render(`<header><a href="#" onclick="renderHome();return false">← Home</a><span class="dots">${dots}</span></header>
         <div class="card"><h2>Repair estimate</h2><div class="error">Could not calculate your estimate. Check your connection and try again.</div></div>
@@ -137,9 +150,9 @@ async function renderWizard() {
       return;
     }
     wizard.preview = pre;
-    const rows = wizard.estimate.map((l, i) => `<div class="lrow"><input placeholder="Part (e.g. Rear bumper)" value="${esc(l.item)}" oninput="wizard.estimate[${i}].item=this.value">
-      <select onchange="wizard.estimate[${i}].part_type=this.value">${['metal', 'plastic', 'glass', 'paint', 'rubber', 'fibreglass', 'labour'].map((t) => `<option ${l.part_type === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
-      <input type="number" placeholder="₹" value="${l.amount_inr || ''}" oninput="wizard.estimate[${i}].amount_inr=+this.value"></div>`).join('');
+    const rows = wizard.estimate.map((l, i) => `<div class="lrow"><input placeholder="Part (e.g. Rear bumper)" aria-label="Part name for estimate line ${i + 1}" value="${esc(l.item)}" oninput="wizard.estimate[${i}].item=this.value">
+      <select aria-label="Part type for estimate line ${i + 1}" onchange="wizard.estimate[${i}].part_type=this.value">${['metal', 'plastic', 'glass', 'paint', 'rubber', 'fibreglass', 'labour'].map((t) => `<option ${l.part_type === t ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <input type="number" placeholder="₹" aria-label="Amount in rupees for estimate line ${i + 1}" value="${l.amount_inr || ''}" oninput="wizard.estimate[${i}].amount_inr=+this.value"></div>`).join('');
     body = `<h2>Repair estimate</h2><p class="muted small">Ask your garage for the line items, or add your best guess — the officer can adjust later.</p>
       ${rows}<button class="ghost" onclick="wizard.estimate.push({item:'',part_type:'metal',amount_inr:0});renderWizard()">+ Add a line</button>
       <div class="card preview">
@@ -173,13 +186,17 @@ async function nextStep() {
   }
   wizard.step++; renderWizard();
 }
+let filing = false;
 async function fileClaim() {
+  if (filing) return; // double-tap would file twice — the engine flags duplicates
   wizard.error = '';
   wizard.estimate = wizard.estimate.filter((l) => l.amount_inr > 0);
+  filing = true;
   try {
-    const res = await api.send('POST', '/api/claims', { ...wizard, policy_no: store.policy.policy_no, reported_at: new Date().toISOString().slice(0, 19) });
+    const res = await api.send('POST', '/api/claims', { ...wizard, policy_no: store.policy.policy_no, reported_at: istNow() });
     renderResult(res);
   } catch (e) { wizard.error = e.message || 'Could not file the claim. Check your connection and try again.'; renderWizard(); }
+  filing = false;
 }
 function renderResult(res) {
   const s = STATUS[res.status] || { icon: '📋', human: res.status, next: '' };
@@ -198,6 +215,7 @@ function renderResult(res) {
 // ---------- Track ----------
 let trackTimer = null;
 let lastTrackSnapshot = '';
+let trackError = '';
 function snapshotTrack(c) { return `${c.status}:${c.status_updated_at}:${(c.documents_submitted || []).length}`; }
 async function renderTrack(id) {
   clearInterval(homeTimer); clearInterval(trackTimer);
@@ -211,6 +229,7 @@ async function renderTrack(id) {
     <div class="muted small">${h.detail && safeDetail(h.detail)} · ${esc((h.at || '').slice(0, 16))}</div></div></div>`).join('');
   render(`
   <header><a href="#" onclick="renderHome();return false">← Home</a><b>${esc(c.claim_id)}</b></header>
+  ${trackError ? `<div class="error">${esc(trackError)}</div>` : ''}
   <div class="card">
     <div class="chip ${s.chip}">${s.icon} ${esc(s.human)}</div>
     <div class="muted small">Updated ${esc((c.status_updated_at || '').slice(0, 16))}</div>
@@ -246,12 +265,18 @@ function safeDetail(d) {
   } catch { return '—'; }
 }
 async function addDoc(id, doc) {
-  await api.send('POST', `/api/claims/${id}/documents`, { documents: [doc] });
-  renderTrack(id);
+  trackError = '';
+  try {
+    await api.send('POST', `/api/claims/${id}/documents`, { documents: [doc] });
+    renderTrack(id);
+  } catch (e) { trackError = e.message || 'Could not add that document. Check your connection and try again.'; renderTrack(id); }
 }
 async function ncbDecision(id, proceed) {
-  await api.send('POST', `/api/claims/${id}/customer-decision`, { proceed });
-  renderTrack(id);
+  trackError = '';
+  try {
+    await api.send('POST', `/api/claims/${id}/customer-decision`, { proceed });
+    renderTrack(id);
+  } catch (e) { trackError = e.message || 'Could not record your choice. Check your connection and try again.'; renderTrack(id); }
 }
 
 // ---------- boot ----------
